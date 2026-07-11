@@ -6,7 +6,7 @@ The executable is `bin/tmux-deep-history`. Targets use normal tmux target syntax
 |---|---|
 | `install` | Install options, menu, copy-mode bindings, hooks, auto-start, and optional watchdog |
 | `uninstall` | Remove bindings and hooks; `--stop-logging` also closes managed pane pipes |
-| `start` | Start one pane; supports `--force`, `--notify`, and bootstrap control |
+| `start` | Start one pane; supports `--force`, `--notify`, bootstrap control, and `--mirror-output PATH` |
 | `stop` | Stop one managed pane |
 | `toggle` | Toggle one pane |
 | `start-all` | Start every pane, or panes under a session/window target |
@@ -23,3 +23,7 @@ The executable is `bin/tmux-deep-history`. Targets use normal tmux target syntax
 | `watchdog-stop` | Stop the optional byte watchdog |
 
 `hook`, `watchdog`, and `logger` are internal process entrypoints and are exposed primarily for transparent diagnostics.
+
+`start --mirror-output PATH` keeps deep-history as the pane's sole `pipe-pane` owner while also
+appending the live raw byte stream to a private compatibility log. This is intended for tools such
+as Codex CLI Farm that need their existing flat log while using deep-history storage and search.

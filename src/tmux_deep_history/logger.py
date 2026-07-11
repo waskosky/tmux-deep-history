@@ -26,22 +26,26 @@ class StreamLogger:
         segment_bytes: int,
         compress: bool,
         input_stream: BinaryIO | None = None,
+        mirror_output: Path | None = None,
     ) -> None:
         self.run_dir = ensure_private_dir(run_dir)
         self.pane_id = pane_id
         self.segment_bytes = max(1024 * 1024, segment_bytes)
         self.compress = compress
         self.input_stream = input_stream or sys.stdin.buffer
+        self.mirror_output = mirror_output.expanduser().resolve() if mirror_output else None
         self.normalizer = TranscriptNormalizer()
         self.stop_event = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="deep-history-compress")
         self.compression_jobs: list[Future[None]] = []
         self.raw_handle: BinaryIO | None = None
         self.clean_handle: BinaryIO | None = None
+        self.mirror_handle: BinaryIO | None = None
         self.segment_index = self._next_segment_index()
         self.segment_raw_bytes = 0
         self.total_raw_bytes = 0
         self.total_clean_bytes = 0
+        self.mirror_bytes = 0
         self.metadata_path = self.run_dir / "metadata.json"
         self.metadata = read_json(self.metadata_path)
 
@@ -80,6 +84,23 @@ class StreamLogger:
         ready = self.run_dir / "logger.ready"
         ready.write_text(f"{os.getpid()}\n", encoding="utf-8")
         ensure_private_file(ready)
+
+    def _open_mirror(self) -> None:
+        if self.mirror_output is None:
+            return
+        ensure_private_dir(self.mirror_output.parent)
+        self.mirror_handle = self.mirror_output.open("ab", buffering=0)
+        ensure_private_file(self.mirror_output)
+        self.metadata.update({"mirror_output": str(self.mirror_output), "mirror_bytes": 0})
+
+    def _close_mirror(self) -> None:
+        if self.mirror_handle is None:
+            return
+        with contextlib.suppress(OSError):
+            self.mirror_handle.flush()
+            os.fsync(self.mirror_handle.fileno())
+            self.mirror_handle.close()
+        self.mirror_handle = None
 
     @staticmethod
     def _compress_file(path: Path) -> None:
@@ -140,6 +161,7 @@ class StreamLogger:
                 "current_segment": self.segment_index,
                 "raw_bytes": self.total_raw_bytes,
                 "clean_bytes": self.total_clean_bytes,
+                "mirror_bytes": self.mirror_bytes,
                 "updated_at": iso_utc(),
             }
         )
@@ -164,15 +186,19 @@ class StreamLogger:
         for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             with contextlib.suppress(ValueError):
                 signal.signal(signum, self._handle_signal)
-        self._open_segment()
         last_metadata_update = 0.0
         try:
+            self._open_mirror()
+            self._open_segment()
             while not self.stop_event.is_set():
                 chunk = self._read_chunk()
                 if not chunk:
                     break
                 assert self.raw_handle is not None and self.clean_handle is not None
                 self.raw_handle.write(chunk)
+                if self.mirror_handle is not None:
+                    self.mirror_handle.write(chunk)
+                    self.mirror_bytes += len(chunk)
                 self.segment_raw_bytes += len(chunk)
                 self.total_raw_bytes += len(chunk)
                 clean = self.normalizer.feed(chunk)
@@ -186,6 +212,7 @@ class StreamLogger:
                 if self.segment_raw_bytes >= self.segment_bytes:
                     self._rotate()
             self._close_segment(compress_after=False, finish_line=True)
+            self._close_mirror()
             # Keep the newest segment uncompressed so live tailing and recovery do
             # not race a final rename. Older rotated segments are compressed.
             for job in self.compression_jobs:
@@ -197,6 +224,7 @@ class StreamLogger:
                     "logger_pid": os.getpid(),
                     "raw_bytes": self.total_raw_bytes,
                     "clean_bytes": self.total_clean_bytes,
+                    "mirror_bytes": self.mirror_bytes,
                     "updated_at": iso_utc(),
                 }
             )
@@ -219,6 +247,13 @@ class StreamLogger:
             print(f"tmux-deep-history logger error for {self.pane_id}: {exc}", file=sys.stderr)
             return 1
         finally:
+            for handle in (self.raw_handle, self.clean_handle, self.mirror_handle):
+                if handle is not None:
+                    with contextlib.suppress(OSError):
+                        handle.close()
+            self.raw_handle = None
+            self.clean_handle = None
+            self.mirror_handle = None
             self.executor.shutdown(wait=True, cancel_futures=False)
             with contextlib.suppress(FileNotFoundError):
                 (self.run_dir / "logger.ready").unlink()

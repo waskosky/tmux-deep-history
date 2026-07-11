@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file. The format 
 - Pipe conflict detection and explicit takeover control.
 - Status, JSON status, diagnostics, event logging, and status-line integration.
 - Unit tests, tmux integration smoke test, continuous integration, CodeQL, release automation, and public-repository documentation.
+- Optional private raw-stream mirroring for single-owner integration with external log viewers.
 
 ### Fixed
 

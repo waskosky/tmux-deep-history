@@ -43,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--force", action="store_true", help="replace an existing pane pipe")
     start.add_argument("--notify", action="store_true")
     start.add_argument("--capture-existing", action=argparse.BooleanOptionalAction, default=None)
+    start.add_argument(
+        "--mirror-output",
+        type=Path,
+        help="also append the live raw stream to this private compatibility log",
+    )
 
     stop = subparsers.add_parser("stop", help="stop recording a pane")
     add_target(stop)
@@ -109,6 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     logger.add_argument("--pane-id", required=True)
     logger.add_argument("--segment-bytes", type=int, required=True)
     logger.add_argument("--compress", action=argparse.BooleanOptionalAction, default=True)
+    logger.add_argument("--mirror-output", type=Path)
 
     return parser
 
@@ -123,6 +129,7 @@ def main(arguments: list[str] | None = None) -> int:
             args.pane_id,
             segment_bytes=args.segment_bytes,
             compress=args.compress,
+            mirror_output=args.mirror_output,
         ).run()
 
     tmux = Tmux()
@@ -143,6 +150,7 @@ def main(arguments: list[str] | None = None) -> int:
                     force=args.force,
                     notify=args.notify,
                     capture_existing=args.capture_existing,
+                    mirror_output=args.mirror_output,
                 )
                 if run_dir and sys.stdout.isatty():
                     print(run_dir)

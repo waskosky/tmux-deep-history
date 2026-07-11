@@ -50,6 +50,30 @@ class LoggerTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertEqual((run / "000000.txt").read_bytes(), b"available immediately\n")
 
+    def test_mirrors_live_raw_stream_to_private_compatibility_log(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = self.create_run(root)
+            mirror = root / "farm logs" / "pane.log"
+            source_bytes = b"\x1b[31mraw output\x1b[0m\n"
+
+            result = StreamLogger(
+                run,
+                "%1",
+                segment_bytes=1024 * 1024,
+                compress=False,
+                input_stream=io.BytesIO(source_bytes),
+                mirror_output=mirror,
+            ).run()
+
+            self.assertEqual(result, 0)
+            self.assertEqual(mirror.read_bytes(), source_bytes)
+            self.assertEqual(mirror.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(mirror.parent.stat().st_mode & 0o777, 0o700)
+            metadata = json.loads((run / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(metadata["mirror_output"], str(mirror.resolve()))
+            self.assertEqual(metadata["mirror_bytes"], len(source_bytes))
+
     def test_rotates_and_compresses_closed_segments(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             run = self.create_run(Path(directory))

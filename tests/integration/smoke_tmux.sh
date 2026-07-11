@@ -11,6 +11,7 @@ SOCKET_NAME="deep-history-test-$$"
 TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tmux-deep-history-test.XXXXXX")"
 CONFIG_FILE="$TEMP_DIR/tmux.conf"
 STATE_DIR="$TEMP_DIR/state"
+MIRROR_LOG="$TEMP_DIR/farm.log"
 
 logger_is_running() {
     local metadata
@@ -58,7 +59,7 @@ done
 [[ "${ROOT_VALUE:-}" == "$ROOT_DIR" ]]
 
 tmux -L "$SOCKET_NAME" run-shell \
-    "$ROOT_DIR/bin/tmux-deep-history start -t deep-history-smoke:0.0 --no-capture-existing"
+    "$ROOT_DIR/bin/tmux-deep-history start -t deep-history-smoke:0.0 --no-capture-existing --mirror-output '$MIRROR_LOG'"
 
 [[ "$(tmux -L "$SOCKET_NAME" display-message -p -t deep-history-smoke:0.0 '#{pane_pipe}')" == "1" ]]
 [[ "$(tmux -L "$SOCKET_NAME" show-options -pqv -t deep-history-smoke:0.0 '@deep-history-owned')" == "1" ]]
@@ -79,6 +80,7 @@ if [[ "$FOUND_OUTPUT" != "1" ]]; then
     find "$STATE_DIR" -type f -print >&2 || true
     exit 1
 fi
+grep -a -q 'tmux-deep-history-smoke-output' "$MIRROR_LOG"
 
 tmux -L "$SOCKET_NAME" run-shell \
     "$ROOT_DIR/bin/tmux-deep-history stop -t deep-history-smoke:0.0"

@@ -76,7 +76,7 @@ class DeepHistory:
     def _resolve_pane(self, target: str | None) -> PaneInfo:
         return self.tmux.pane_info(target)
 
-    def _logger_shell_command(self, pane_id: str, run_dir: Path) -> str:
+    def _logger_shell_command(self, pane_id: str, run_dir: Path, mirror_output: Path | None = None) -> str:
         arguments = [
             str(self.cli_path),
             "logger",
@@ -88,6 +88,8 @@ class DeepHistory:
             str(self.config.segment_bytes),
         ]
         arguments.append("--compress" if self.config.compress else "--no-compress")
+        if mirror_output is not None:
+            arguments.extend(["--mirror-output", str(mirror_output)])
         return shlex.join(arguments)
 
     def start(
@@ -97,14 +99,22 @@ class DeepHistory:
         force: bool = False,
         notify: bool = False,
         capture_existing: bool | None = None,
+        mirror_output: Path | None = None,
     ) -> Path | None:
         pane = self._resolve_pane(target)
         capture = self.config.capture_existing if capture_existing is None else capture_existing
+        mirror = mirror_output.expanduser().resolve() if mirror_output is not None else None
         with advisory_lock(self.storage.pane_lock(pane.pane_id)):
             pane = self._resolve_pane(pane.pane_id)
             owned = parse_bool(self.tmux.show_pane_option(pane.pane_id, "@deep-history-owned"), False)
             current_run = self.storage.current_run(pane.pane_id)
             if pane.pane_pipe and owned and current_run:
+                if mirror is not None:
+                    current_mirror = self.storage.run_metadata(current_run).get("mirror_output")
+                    if current_mirror != str(mirror):
+                        raise RuntimeError(
+                            f"{pane.pane_id} is already logging without the requested mirror output"
+                        )
                 self._notify(f"already logging {pane.pane_id}", pane.pane_id, force=notify)
                 return current_run
             if pane.pane_pipe and not owned and not (force or self.config.allow_pipe_takeover):
@@ -130,7 +140,7 @@ class DeepHistory:
                 self.tmux.unset_pane_option(pane.pane_id, "@deep-history-last-error")
                 self.tmux.start_pipe(
                     pane.pane_id,
-                    self._logger_shell_command(pane.pane_id, run_dir),
+                    self._logger_shell_command(pane.pane_id, run_dir, mirror),
                     only_if_none=True,
                 )
                 ready = run_dir / "logger.ready"

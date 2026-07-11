@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,19 @@ class ServiceTests(unittest.TestCase):
             self.assertTrue(tmux.pipe_state["%1"])
             self.assertEqual(tmux.pane_options["%1"]["@deep-history-owned"], "1")
             self.assertIn(" logger ", f" {tmux.pipe_commands['%1']} ")
+
+    def test_start_passes_resolved_mirror_output_to_logger(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tmux = FakeTmux()
+            app = DeepHistory(tmux, config(root), Path(__file__).resolve().parents[1])
+            mirror = root / "farm logs" / "pane output.log"
+
+            app.start("%1", mirror_output=mirror)
+
+            command = shlex.split(tmux.pipe_commands["%1"])
+            mirror_index = command.index("--mirror-output")
+            self.assertEqual(command[mirror_index + 1], str(mirror.resolve()))
 
     def test_start_failure_preserves_error_indicator(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

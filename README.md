@@ -130,6 +130,7 @@ The bundled executable can be used from inside tmux:
 ```bash
 ~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history status
 ~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history doctor
+~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history start -t '%3' --mirror-output ~/.local/state/codexfarm/logs/pane.log
 ~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history search --all -q 'connection refused'
 ~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history export -t '%3' --mode clean
 ~/.tmux/plugins/tmux-deep-history/bin/tmux-deep-history archive-clear -t '%3' --notify
@@ -176,6 +177,7 @@ The plugin does not make tmux history itself disk-backed. tmux still retains up 
 ## Output semantics and limitations
 
 - tmux permits only one `pipe-pane` output consumer per pane. The plugin detects a foreign pipe and refuses takeover by default.
+- Integrations that still need a flat raw log should use `start --mirror-output PATH` instead of attaching a second `pipe-pane` consumer.
 - `pipe-pane` records terminal output, not a semantic shell command log. Commands usually appear because shells echo input, but password prompts and disabled echo behave differently.
 - The normalized text transcript handles color, carriage-return progress bars, backspace, horizontal cursor movement, erase-in-line, and common control sequences. Highly interactive full-screen applications may still produce imperfect text. The raw `.ansi` stream remains available for forensic playback.
 - Output emitted during the very small startup interval between bootstrap capture and opening the pane pipe can theoretically be missed.
