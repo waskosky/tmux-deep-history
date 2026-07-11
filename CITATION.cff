@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+title: tmux-deep-history
+message: "Please cite this software by its repository URL and release version."
+type: software
+authors:
+  - name: tmux-deep-history contributors
+version: 0.1.0
+date-released: 2026-07-11
+license: MIT
+repository-code: "https://github.com/waskosky/tmux-deep-history"

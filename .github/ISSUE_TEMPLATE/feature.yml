@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose an improvement or new workflow
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: Describe the user-visible problem rather than only the proposed implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and tradeoffs
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Compatibility considerations
+      options:
+        - label: This preserves foreign pipe-pane protection or explains why it should change.
+        - label: This considers disk usage and transcript privacy.
+        - label: This can be implemented without mandatory non-standard Python packages, or explains the dependency.
