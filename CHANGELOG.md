@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file. The format 
 - Preserve existing output directories during release verification instead of recursively deleting them.
 - Wait for logger shutdown in the tmux smoke test so cleanup cannot race final metadata writes.
 - Avoid replacing `OWNER` text embedded in shell variable names when configuring repository links.
+- Update GitHub Actions to their supported Node 24-based major versions.
 
 [Unreleased]: https://github.com/waskosky/tmux-deep-history/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/waskosky/tmux-deep-history/releases/tag/v0.1.0
