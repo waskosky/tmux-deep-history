@@ -26,4 +26,4 @@ The executable is `bin/tmux-deep-history`. Targets use normal tmux target syntax
 
 `start --mirror-output PATH` keeps deep-history as the pane's sole `pipe-pane` owner while also
 appending the live raw byte stream to a private compatibility log. This is intended for tools such
-as Codex CLI Farm that need their existing flat log while using deep-history storage and search.
+as Agent CLI Farm that need their existing flat log while using deep-history storage and search.
